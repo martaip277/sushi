@@ -27,3 +27,12 @@
     </form>
 
 <?php include __DIR__ . "/includes/pie.php"; ?>
+
+
+<?php
+if(!permission) {
+    include("nop.php")//no deja pasar
+} else{
+    include_once("tools/functions_menu.php");
+    get_show_menu(); //mostrar menú
+}
