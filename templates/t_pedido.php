@@ -3,6 +3,11 @@
     $view = new View();
     $title = "Generar pedido";
 
+    // Si no llegan los platos, usamos un array vacío
+    if(!isset($platos) || !is_array($platos)) {
+        $platos = [];
+    }
+
     if(!is_null($statusMsg) && !is_string($statusMsg)) {
         $statusMsg = null;
     }
@@ -18,7 +23,7 @@
 <?= $view->mainStart('container') ?>
 <?= $view->divStart() ?>
 <?= $view->actionHref('Inicio', 'main', true) ?>
-<p>Aquí irá el formulario del pedido.</p>
+<?= $view->formPedido($platos) ?>
 <?= $view->divEnd() ?>
 <?= $view->mainEnd() // container ?>
 <?= $view->checkShowStatusDiv($statusMsg) ?>

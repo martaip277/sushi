@@ -30,6 +30,8 @@ class View {
     <head>
         <meta http-equiv=\"Content-Type\" content=\"text/html;\" charset=\"utf-8\">
         <link href=\"{$this->bs_css}\" rel=\"stylesheet\">
+        <link href=\"https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap\" rel=\"stylesheet\">
+        <link href=\"css/estilos.css?v=2\" rel=\"stylesheet\">
         <title>{$title}</title>
     </head>
         ";
@@ -149,6 +151,85 @@ class View {
         $phtml .= "
                 </tbody>
             </table>";
+        return $phtml;
+    }
+
+    // Tabla con los platos de la carta
+    function tablaPlatos(array $platos) : string {
+        $phtml = "
+            <table class='table table-striped'>
+                <thead>
+                    <tr>
+                        <th>Sección</th>
+                        <th>Imagen</th>
+                        <th>Nombre</th>
+                        <th>Precio</th>
+                        <th>Alérgenos</th>
+                    </tr>
+                </thead>
+                <tbody>";
+        foreach ($platos as $p) {
+
+            // NUEVO: creamos una imagen por cada alérgeno del plato
+            $imgAlergenos = '';
+            foreach ($p['alergenos'] as $a) {
+                // "frutos de cáscara" pasa a ser "frutos_de_cáscara"
+                $nombreFichero = str_replace(" ", "_", $a);
+                $imgAlergenos .= "<img src='img/ale_{$nombreFichero}.png' alt='$a' title='$a' width='30'> ";
+            }
+
+            $phtml .= "
+                    <tr>
+                        <td>{$p['seccion']}</td>
+                        <td><img src='img/{$p['imagen']}' alt='{$p['nombre']}' width='60'></td>
+                        <td>{$p['nombre']}</td>
+                        <td>{$p['precio']} €</td>
+                        <td>$imgAlergenos</td>
+                    </tr>";
+        }
+        $phtml .= "
+                </tbody>
+            </table>";
+        return $phtml;
+    }
+
+        // Formulario del pedido: platos agrupados por sección, con su cantidad
+    function formPedido(array $platos) : string {
+        $phtml = "
+            <form action='index.php?action=pedido' method='post'>";
+
+        $seccionActual = '';
+        foreach ($platos as $i => $p) {
+
+            // Si empieza una sección nueva, ponemos su título
+            if ($p['seccion'] != $seccionActual) {
+                $seccionActual = $p['seccion'];
+                $phtml .= "
+                <h3 class='mt-4'>$seccionActual</h3>";
+            }
+
+            // Imágenes de los alérgenos (igual que en la carta)
+            $imgAlergenos = '';
+            foreach ($p['alergenos'] as $a) {
+                $nombreFichero = str_replace(" ", "_", $a);
+                $imgAlergenos .= "<img src='img/ale_{$nombreFichero}.png' alt='$a' title='$a' width='25'> ";
+            }
+
+            // Una fila por plato, con la caja de cantidad
+            $phtml .= "
+                <div class='d-flex align-items-center gap-3 mb-2'>
+                    <img src='img/{$p['imagen']}' alt='{$p['nombre']}' width='60'>
+                    <span>{$p['nombre']} - {$p['precio']} €</span>
+                    <span>$imgAlergenos</span>
+                    <label for='cantidad$i'>Cantidad:</label>
+                    <input type='text' name='cantidad[$i]' id='cantidad$i' value='0' size='3'>
+                </div>";
+        }
+
+        $phtml .= "
+                <button type='submit' name='boton' value='comprobar' class='btn btn-outline-primary mt-3'>Comprobar ofertas</button>
+                <button type='submit' name='boton' value='finalizar' class='btn btn-outline-success mt-3'>Finalizar pedido</button>
+            </form>";
         return $phtml;
     }
 

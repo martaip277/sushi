@@ -24,20 +24,83 @@ class Controller {
         include ('templates/t_perfil.php');
     }
 
-        // NUEVO: página de generar pedido
+    // Página de generar pedido
     public function pedido() : void {
-
+        $platos = [];
+        $errorInfo = '';
         $userName = $this->userName;
         $statusMsg = '';
-        include ('templates/t_pedido.php');
+
+        // Bloque 1: modelo
+        try {
+            include_once "model/Menu.php";
+            $m = new Menu();
+            $platos = $m->getAll();
+
+            // Si se ha pulsado "Comprobar ofertas", creamos el pedido
+            if (isset($_POST['boton']) && $_POST['boton'] == 'comprobar') {
+                include_once "model/Pedido.php";
+
+                // Guardamos lo que ha escrito para no perderlo
+                $_SESSION['cantidades'] = $_POST['cantidad'] ?? [];
+
+                $pedido = new Pedido($platos, $_SESSION['cantidades']);
+                $_SESSION['lineas'] = $pedido->getAll();
+                $_SESSION['total'] = $pedido->getTotal();
+                $statusMsg = 'Pedido comprobado.';
+            }
+        } catch (Throwable $e) {
+            $errorInfo = $e->getMessage();
+            // Si el pedido tiene errores, borramos el resumen anterior
+            unset($_SESSION['lineas'], $_SESSION['total']);
+        }
+
+        // Recuperamos de la sesión el pedido guardado, si lo hay
+        $cantidades = $_SESSION['cantidades'] ?? [];
+        $lineas = $_SESSION['lineas'] ?? [];
+        $total = $_SESSION['total'] ?? 0;
+        $comprobado = !empty($lineas);
+
+        // Bloque 2: vista
+        if (!empty($platos)) {
+            // Los errores del pedido se muestran en la misma página
+            if (!empty($errorInfo)) {
+                $statusMsg = $errorInfo;
+            }
+            include ('templates/t_pedido.php');
+        } else {
+            if (empty($errorInfo)) {
+                $errorInfo = 'Unknown error: no hay platos';
+            }
+            include ('templates/t_error.php');
+        }
     }
 
-    // NUEVO: página de gestión de carta
+        // Página de gestión de carta
     public function carta() : void {
-
+        $platos = [];
+        $errorInfo = '';
         $userName = $this->userName;
         $statusMsg = '';
-        include ('templates/t_carta.php');
+
+        // Bloque 1: pedir los datos al modelo
+        try {
+            include_once "model/Menu.php";
+            $m = new Menu();
+            $platos = $m->getAll();
+        } catch (Throwable $e) {
+            $errorInfo = $e->getMessage();
+        }
+
+        // Bloque 2: decidir qué vista mostrar
+        if (!empty($platos)) {
+            include ('templates/t_carta.php');
+        } else {
+            if (empty($errorInfo)) {
+                $errorInfo = 'Unknown error: no hay platos';
+            }
+            include ('templates/t_error.php');
+        }
     }
 
     // NUEVO: página de mejores clientes

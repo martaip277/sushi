@@ -1,31 +1,37 @@
-/* Estilos comunes a todas las páginas */
+/* Toda la página */
 body {
-    margin: 0;
-    font-family: 'Montserrat', sans-serif;
+    font-family: 'Zen Maru Gothic', sans-serif;
     background-color: #fdf6ec;
     color: #333;
     text-align: center;
 }
 
+/* Cabecera */
 header {
     background-color: #af5d5d;
-    color: rgb(50, 1, 1);
-    padding: 15px 30px;
+    color: rgb(29, 25, 25);
+    padding: 20px;
 }
 
-nav a {
-    color: rgb(221, 184, 184);
-    margin-right: 15px;
-    font-weight: bold;
+
+/* Formulario de login centrado */
+header form {
+    margin: 0 auto;
 }
 
+/* Contenido */
 main {
     padding: 30px;
 }
 
+/* Títulos de las secciones del pedido */
+h3 {
+    color: #af5d5d;
+}
+
+/* Pie */
 footer {
     background-color: #222;
     color: white;
-    text-align: center;
     padding: 15px;
 }
