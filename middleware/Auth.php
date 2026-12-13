@@ -1,7 +1,7 @@
 <?php
 include_once "model/Usuario.php";
 
-// Middleware (el portero): decide si el usuario puede entrar en cada página
+// aquí se decide si el usuario puede entrar en cada página
 class Auth {
 
     // Devuelve el usuario conectado, o null si no hay nadie

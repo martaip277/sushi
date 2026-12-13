@@ -1,20 +1,19 @@
 <?php
 include_once "model/Modelo.php";
 
-// La carta del restaurante: hereda de Modelo
+//es la clase que se encarga de la carta del restaurante.
 class Menu extends Modelo {
     private string $fichero = "data/menu.csv";
 
-    // Al crear un Menu, se lee menu.csv
+    // Al crear un Menu, se lee el archivo menu.csv
     public function __construct() {
-        if (!file_exists($this->fichero)) {
+        if (!file_exists($this->fichero)) { //comprueba que el fichero existe
             throw new Exception("No se encuentra el fichero de la carta");
         }
 
-        $f = fopen($this->fichero, "r");
+        $f = fopen($this->fichero, "r"); //abre el fichero y lo lee línea a línea con el while
         while (!feof($f)) {
-            // Separador: tabulador "\t"
-            $linea = fgetcsv($f, null, "\t", '"', "");
+            $linea = fgetcsv($f, null, "\t", '"', ""); //se usa el tabulador t como separador, cada línea se convierte en un array
 
             // Solo las líneas que tienen al menos sección, nombre, precio e imagen
             if ($linea !== false && isset($linea[3])) {
@@ -70,5 +69,34 @@ class Menu extends Modelo {
 
         // Quitamos los repetidos, por si el CSV ya los traía
         return array_values(array_unique($alergenos));
+    }
+
+    // cuando el admn pulsa guardar(): escribe todos los platos en menu.csv
+    // Antes comprueba que cada plato tenga toda la información
+    public function guardar(array $datos) : void {
+        $secciones = ["Nigiri", "Maki", "Temaki", "Sashimi", "Otros", "Bebida"];
+        $errores = "";
+
+        foreach ($datos as $n => $p) {
+            $fila = $n + 1;
+            if (!in_array($p['seccion'], $secciones) || $p['nombre'] == ""
+                || !is_numeric($p['precio']) || $p['imagen'] == "") {
+                $errores .= "Falta información del plato $fila ({$p['nombre']}): sección, nombre, precio (con punto, por ejemplo 1.95) e imagen son obligatorios.<br>";
+            }
+        }
+        if ($errores != "") {
+            throw new Exception($errores);
+        }
+
+        // Escribimos el fichero entero con el mismo formato: separado por tabuladores
+        $f = fopen($this->fichero, "w");
+        if ($f === false) {
+            throw new Exception("No se ha podido guardar la carta.");
+        }
+        foreach ($datos as $p) {
+            $linea = [$p['seccion'], $p['nombre'], sprintf("%.2f", $p['precio']), $p['imagen'], $p['alergenosTexto']];
+            fputcsv($f, $linea, "\t", '"', "");
+        }
+        fclose($f);
     }
 }

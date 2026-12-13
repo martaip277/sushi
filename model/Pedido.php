@@ -1,7 +1,7 @@
 <?php
 include_once "model/Modelo.php";
 
-// El pedido actual: hereda de Modelo
+// El pedido actual hereda de Modelo
 class Pedido extends Modelo {
     private float $total = 0;
     private string $fichero = "data/pedidos.csv";
@@ -10,35 +10,13 @@ class Pedido extends Modelo {
     public function comprobar(array $platos, array $cantidades) : void {
         $errores = "";
 
-        // Para las ofertas: empezamos con un número alto y luego nos quedamos con el menor
-        $bandejasNigiri = 99;
-        $precioBandejaNigiri = 0;
-        $bandejasMaki = 99;
-        $precioBandejaMaki = 0;
-
         foreach ($platos as $i => $p) {
             // Convertimos lo escrito en un número entero (si no es un número, vale 0)
             $cantidad = (int) ($cantidades[$i] ?? 0);
-            $seccion = $p['seccion'];
-
-            // OFERTAS: cuántas bandejas se pueden hacer con este sabor
-            if ($seccion == "Nigiri") {
-                $bandejas = (int) ($cantidad / 2);      // 2 de cada sabor por bandeja
-                if ($bandejas < $bandejasNigiri) {
-                    $bandejasNigiri = $bandejas;
-                }
-                $precioBandejaNigiri += $p['precio'] * 2;
-            }
-            if ($seccion == "Maki") {
-                $bandejas = (int) ($cantidad / 8);      // 8 de cada sabor por bandeja
-                if ($bandejas < $bandejasMaki) {
-                    $bandejasMaki = $bandejas;
-                }
-                $precioBandejaMaki += $p['precio'] * 8;
-            }
 
             // Solo miramos los platos que ha pedido
             if ($cantidad > 0) {
+                $seccion = $p['seccion'];
 
                 // El sushi se pide por parejas
                 if ($seccion == "Nigiri" || $seccion == "Maki" || $seccion == "Temaki") {
@@ -52,11 +30,32 @@ class Pedido extends Modelo {
                     $errores .= "{$p['nombre']}: máximo 24 piezas.<br>";
                 }
 
-                // Guardamos la línea del pedido
                 $importe = $p['precio'] * $cantidad;
+                $oferta = "";
+
+                // OFERTAS: cada 2 nigiris o cada 8 makis del mismo sabor son una bandeja, y esas piezas tienen un 25 % de descuento. Los temakis no tienen oferta.
+                $piezasBandeja = 0;
+                if ($seccion == "Nigiri") {
+                    $piezasBandeja = 2;
+                }
+                if ($seccion == "Maki") {
+                    $piezasBandeja = 8;
+                }
+
+                if ($piezasBandeja > 0) {
+                    $bandejas = (int) ($cantidad / $piezasBandeja);
+                    if ($bandejas > 0) {
+                        $descuento = round($bandejas * $piezasBandeja * $p['precio'] * 0.25, 2);
+                        $importe -= $descuento;
+                        $oferta = "$bandejas bandeja(s). Descuento de " . sprintf("%.2f", $descuento) . " €";
+                    }
+                }
+
+                // Guardamos la línea del pedido
                 $this->data[] = [
                     'nombre'   => $seccion . " " . $p['nombre'],
                     'cantidad' => $cantidad,
+                    'oferta'   => $oferta,
                     'importe'  => $importe
                 ];
                 $this->total += $importe;
@@ -69,26 +68,6 @@ class Pedido extends Modelo {
         if (empty($this->data)) {
             throw new Exception("El pedido está vacío.");
         }
-
-        // OFERTAS: añadimos el descuento como una línea en negativo
-        if ($precioBandejaNigiri > 0 && $bandejasNigiri > 0) {
-            $descuento = $bandejasNigiri * $precioBandejaNigiri * 0.25;
-            $this->data[] = [
-                'nombre'   => "Bandeja de nigiri (25 % dto.)",
-                'cantidad' => $bandejasNigiri,
-                'importe'  => -$descuento
-            ];
-            $this->total -= $descuento;
-        }
-        if ($precioBandejaMaki > 0 && $bandejasMaki > 0) {
-            $descuento = $bandejasMaki * $precioBandejaMaki * 0.25;
-            $this->data[] = [
-                'nombre'   => "Bandeja de maki (25 % dto.)",
-                'cantidad' => $bandejasMaki,
-                'importe'  => -$descuento
-            ];
-            $this->total -= $descuento;
-        }
     }
 
     // Devuelve el total del pedido
@@ -96,7 +75,7 @@ class Pedido extends Modelo {
         return $this->total;
     }
 
-    // Redefine el guardar() de Modelo: añade una línea a pedidos.csv
+    // Redefine el guardar() de Modelo, añade una línea a pedidos.csv
     public function guardar(array $datos) : void {
         $f = fopen($this->fichero, "a");
         if ($f === false) {
@@ -135,9 +114,7 @@ class Pedido extends Modelo {
             }
         }
         fclose($f);
-
-        // Ordenamos de mayor a menor gasto, conservando el nombre de cada cliente
-        arsort($gastos);
+        
         return $gastos;
     }
 }

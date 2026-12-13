@@ -8,12 +8,8 @@
         $platos = [];
     }
 
-    if(!is_null($statusMsg) && !is_string($statusMsg)) {
-        $statusMsg = null;
-    }
-    if(!is_null($userName) && !is_string($userName)) {
-        $userName = null;
-    }
+    $statusMsg = $statusMsg ?? null;
+    $userName = $userName ?? null;
 ?>
 <!DOCTYPE html>
 <?= $view->htmlStart('ES') ?>
@@ -23,10 +19,10 @@
 <?= $view->mainStart('container') ?>
 <?= $view->divStart() ?>
 <?= $view->actionHref('Inicio', 'main', true) ?>
-<?= $view->tablaPlatos($platos) ?>
-<?= $view->divEnd() ?>
-<?= $view->mainEnd() // container ?>
 <?= $view->checkShowStatusDiv($statusMsg) ?>
+<?= $view->formCarta($platos) ?>
+<?= $view->divEnd() ?>
+<?= $view->mainEnd() ?>
 <?= $view->footer() ?>
 <?= $view->bodyEnd() ?>
 <?= $view->htmlEnd() ?>

@@ -1,35 +1,76 @@
-/* Toda la página */
 body {
+    margin: 0;
     font-family: 'Zen Maru Gothic', sans-serif;
     background-color: #fdf6ec;
     color: #333;
     text-align: center;
 }
 
-/* Cabecera */
 header {
     background-color: #af5d5d;
-    color: rgb(29, 25, 25);
     padding: 20px;
 }
 
-
-/* Formulario de login centrado */
-header form {
-    margin: 0 auto;
-}
-
-/* Contenido */
 main {
     padding: 30px;
 }
 
-/* Títulos de las secciones del pedido */
 h3 {
     color: #af5d5d;
 }
 
-/* Pie */
+form {
+    margin: 0 auto;
+}
+
+input, select, button {
+    font-family: inherit;
+    font-size: 16px;
+    padding: 5px;
+    margin: 3px;
+}
+
+button {
+    background-color: white;
+    border: 1px solid #333;
+    border-radius: 6px;
+}
+
+a {
+    display: inline-block;
+    padding: 6px 12px;
+    margin: 3px;
+    border: 1px solid #333;
+    border-radius: 6px;
+    color: #333;
+    text-decoration: none;
+}
+
+label {
+    display: block;
+    margin-top: 10px;
+}
+
+table {
+    width: 100%;
+    background-color: white;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 8px;
+    border-bottom: 1px solid #ddd;
+}
+
+td input, td select {
+    width: 90%;
+}
+
+.status {
+    background-color: #f3e1e1;
+    padding: 10px;
+}
+
 footer {
     background-color: #222;
     color: white;

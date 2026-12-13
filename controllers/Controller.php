@@ -1,8 +1,8 @@
 <?php
 
-class Controller {
-    private ?string $userName;
-    private array $params;
+class Controller { //recibe lo que pide el cliente
+    private ?string $userName; //privadas porque solo las usa el controlador
+    private array $params; //datos q llegan del $GET
 
     function __construct(?string $currentUserName, array $params=[]) {
         $this->userName = $currentUserName;
@@ -37,7 +37,6 @@ class Controller {
                 $datos = $u->getUserInfo($userName);
             }
 
-            // Botón "Guardar datos"
             if (isset($_POST['guardar'])) {
                 // Si no está conectado, es un usuario nuevo
                 $nuevo = !isset($userName);
@@ -157,7 +156,7 @@ class Controller {
             $errorInfo = $e->getMessage();
         }
 
-        // Recuperamos de la sesión el pedido guardado, si lo hay
+        // Recuperamos de la sesión el pedido guardado(si lo hay)
         $cantidades = $_SESSION['cantidades'] ?? [];
         $lineas = $_SESSION['lineas'] ?? [];
         $total = $_SESSION['total'] ?? 0;
@@ -178,24 +177,67 @@ class Controller {
         }
     }
 
-    // Página de gestión de carta
+    // Página de gestión de carta (solo administrador): tabla editable de menu.csv
     public function carta() : void {
         $platos = [];
+        $nuevos = [];
         $errorInfo = '';
         $userName = $this->userName;
         $statusMsg = '';
 
-        // Bloque 1: pedir los datos al modelo
+        // Bloque 1: modelo
         try {
             include_once "model/Menu.php";
             $m = new Menu();
             $platos = $m->getAll();
+
+            // Botón "Guardar"
+            if (isset($_POST['guardar'])) {
+                $secciones = $_POST['seccion'] ?? [];
+
+                foreach ($secciones as $i => $seccion) {
+                    $plato = [
+                        'seccion'        => $seccion,
+                        'nombre'         => $_POST['nombre'][$i] ?? '',
+                        'precio'         => $_POST['precio'][$i] ?? '',
+                        'imagen'         => $_POST['imagen'][$i] ?? '',
+                        'alergenosTexto' => $_POST['alergenos'][$i] ?? ''
+                    ];
+
+                    // Está marcado "Eliminar"?
+                    $eliminar = isset($_POST['eliminar'][$i]);
+
+                    // Es la fila nueva y está vacía?
+                    $nuevaVacia = ($i === 'nuevo' && $plato['nombre'] == '' && $plato['precio'] == '' && $plato['imagen'] == '');
+
+                    // Solo guardamos los platos que no se eliminan y no están vacíos
+                    if (!$eliminar && !$nuevaVacia) {
+                        $nuevos[] = $plato;
+                    }
+                }
+
+                // Guardamos (si falta información, salta al catch y no se guarda nada)
+                $m->guardar($nuevos);
+
+                // Volvemos a leer la carta para mostrarla actualizada
+                $m = new Menu();
+                $platos = $m->getAll();
+                $statusMsg = 'Carta guardada.';
+            }
         } catch (Throwable $e) {
             $errorInfo = $e->getMessage();
+            // Si no se ha podido guardar, mostramos lo que había escrito para que no lo pierda
+            if (!empty($nuevos)) {
+                $platos = $nuevos;
+            }
         }
 
-        // Bloque 2: decidir qué vista mostrar
+        // Bloque 2: vista
         if (!empty($platos)) {
+            // Los errores al guardar se muestran en la misma página
+            if (!empty($errorInfo)) {
+                $statusMsg = $errorInfo;
+            }
             include ('templates/t_carta.php');
         } else {
             if (empty($errorInfo)) {
@@ -224,7 +266,7 @@ class Controller {
             $errorInfo = $e->getMessage();
         }
 
-        // Bloque 2: decidir qué vista mostrar
+        // Bloque 2: mostrar una de las dos vistas
         if (empty($errorInfo)) {
             include ('templates/t_clientes.php');
         } else {

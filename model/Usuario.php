@@ -13,7 +13,7 @@ class Usuario extends Modelo {
             throw new Exception("No se encuentra el fichero de usuarios.");
         }
 
-        // Leemos el fichero entero y lo convertimos en un array de PHP
+        // Leemos el fichero entero y lo convertimos en un array 
         $texto = file_get_contents($this->fichero);
         $usuarios = json_decode($texto, true);
 
@@ -87,7 +87,7 @@ class Usuario extends Modelo {
             $errores .= "Ese nombre de usuario ya existe.<br>";
         }
 
-        // Obligatorios
+        // Obligatorios nombre y contreaseña
         if ($datos['password'] == "") {
             $errores .= "Falta la contraseña.<br>";
         }

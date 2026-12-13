@@ -3,12 +3,13 @@
 class View {
     protected string $restaurante;
     protected int $anio;
-    protected string $bs_css;
+
+    // Secciones de la carta, en el orden en que se muestran
+    private array $secciones = ["Nigiri", "Maki", "Temaki", "Sashimi", "Otros", "Bebida"];
 
     function __construct() {
         $this->restaurante = 'Sushi Zen';
         $this->anio = 2026;
-        $this->bs_css = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css";
     }
     
     function htmlStart(string $lang) : string {
@@ -24,9 +25,8 @@ class View {
         return "
     <head>
         <meta http-equiv=\"Content-Type\" content=\"text/html;\" charset=\"utf-8\">
-        <link href=\"{$this->bs_css}\" rel=\"stylesheet\">
         <link href=\"https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap\" rel=\"stylesheet\">
-        <link href=\"css/estilos.css?v=3\" rel=\"stylesheet\">
+        <link href=\"css/estilos.css?v=4\" rel=\"stylesheet\">
         <title>{$this->restaurante} - {$title}</title>
     </head>
         ";
@@ -37,7 +37,6 @@ class View {
     <body>";
     }
 
-    // Sin JavaScript: el enunciado no permite usarlo
     function bodyEnd() : string {
         return "
     </body>";
@@ -129,7 +128,7 @@ class View {
                 <input class='form-control mb-2' type='text' name='username' id='username' value='$username'>";
         }
 
-        // Contraseña en claro, para poder cambiarla
+        // Contraseña para poder cambiarla
         $phtml .= "
                 <label class='form-label' for='password'>Contraseña:</label>
                 <input class='form-control mb-2' type='text' name='password' id='password' value='$password'>
@@ -158,7 +157,7 @@ class View {
                 <p class='mt-3 mb-1'>Elige tu avatar:</p>
                 <p>";
 
-        // Un botón de opción por cada avatar, con su imagen
+        // Un botón de opción por cada avatar con su imagen
         foreach ($avatares as $a) {
             $marcado = ($a == $avatarElegido) ? 'checked' : '';
             $phtml .= "
@@ -178,75 +177,110 @@ class View {
         return $phtml;
     }
 
-    // Tabla con los platos de la carta
-    function tablaPlatos(array $platos) : string {
-        $phtml = "
-            <table class='table table-striped'>
-                <thead>
-                    <tr>
-                        <th>Sección</th>
-                        <th>Imagen</th>
-                        <th>Nombre</th>
-                        <th>Precio</th>
-                        <th>Alérgenos</th>
-                    </tr>
-                </thead>
-                <tbody>";
-        foreach ($platos as $p) {
-
-            // Creamos una imagen por cada alérgeno del plato
-            $imgAlergenos = '';
-            foreach ($p['alergenos'] as $a) {
-                // "frutos de cáscara" pasa a ser "frutos_de_cáscara"
-                $nombreFichero = str_replace(" ", "_", $a);
-                $imgAlergenos .= "<img src='img/ale_{$nombreFichero}.png' alt='$a' title='$a' width='30'> ";
-            }
-
-            $phtml .= "
-                    <tr>
-                        <td>{$p['seccion']}</td>
-                        <td><img src='img/{$p['imagen']}' alt='{$p['nombre']}' width='60'></td>
-                        <td>{$p['nombre']}</td>
-                        <td>{$p['precio']} €</td>
-                        <td>$imgAlergenos</td>
-                    </tr>";
+    // Imágenes de los alérgenos de un plato
+    private function imagenesAlergenos(array $alergenos, int $ancho) : string {
+        $phtml = '';
+        foreach ($alergenos as $a) {
+            $nombreFichero = str_replace(" ", "_", $a);
+            $phtml .= "<img src='img/ale_{$nombreFichero}.png' alt='$a' title='$a' width='$ancho'> ";
         }
-        $phtml .= "
-                </tbody>
-            </table>";
         return $phtml;
     }
 
-    // Formulario del pedido: platos por sección, con su cantidad
+    // Gestión de carta: tabla editable con todos los platos y una fila para añadir uno nuevo
+    function formCarta(array $platos) : string {
+        $phtml = "
+            <form action='index.php?action=carta' method='post'>
+            <table class='table table-striped align-middle'>
+                <thead>
+                    <tr>
+                        <th>Foto</th>
+                        <th>Sección</th>
+                        <th>Nombre</th>
+                        <th>Precio</th>
+                        <th>Fichero de imagen</th>
+                        <th>Alérgenos (del CSV)</th>
+                        <th>Eliminar</th>
+                    </tr>
+                </thead>
+                <tbody>";
+
+        // Una fila por cada plato
+        foreach ($platos as $i => $p) {
+            $phtml .= $this->filaCarta((string) $i, $p);
+        }
+
+        // Fila vacía para añadir un plato nuevo
+        $phtml .= $this->filaCarta('nuevo', []);
+
+        $phtml .= "
+                </tbody>
+            </table>
+            <button type='submit' name='guardar' value='1' class='btn btn-outline-dark'>Guardar</button>
+            </form>";
+        return $phtml;
+    }
+
+    // Una fila de la tabla editable de la carta
+    private function filaCarta(string $i, array $p) : string {
+        $nombre    = htmlspecialchars($p['nombre'] ?? '');
+        $precio    = htmlspecialchars($p['precio'] ?? '');
+        $imagen    = htmlspecialchars($p['imagen'] ?? '');
+        $alergenos = htmlspecialchars($p['alergenosTexto'] ?? '');
+        $seccionElegida = $p['seccion'] ?? '';
+
+        // Desplegable de secciones, con la del plato marcada
+        $opciones = "<option value=''>--</option>";
+        foreach ($this->secciones as $s) {
+            $seleccionado = ($s == $seccionElegida) ? 'selected' : '';
+            $opciones .= "<option value='$s' $seleccionado>$s</option>";
+        }
+
+        // La fila nueva no tiene foto ni casilla de eliminar
+        if ($i == 'nuevo') {
+            $foto = "Nuevo plato:";
+            $eliminar = "";
+        } else {
+            $foto = "<img src='img/$imagen' alt='$nombre' width='40'>";
+            $eliminar = "<input type='checkbox' name='eliminar[$i]' value='1'>";
+        }
+
+        return "
+                    <tr>
+                        <td>$foto</td>
+                        <td><select name='seccion[$i]' class='form-select form-select-sm'>$opciones</select></td>
+                        <td><input type='text' name='nombre[$i]' value='$nombre' class='form-control form-control-sm'></td>
+                        <td><input type='text' name='precio[$i]' value='$precio' size='5' class='form-control form-control-sm'></td>
+                        <td><input type='text' name='imagen[$i]' value='$imagen' class='form-control form-control-sm'></td>
+                        <td><input type='text' name='alergenos[$i]' value='$alergenos' class='form-control form-control-sm'></td>
+                        <td>$eliminar</td>
+                    </tr>";
+    }
+
+    // Formulario del pedido: platos agrupados por sección, con su cantidad
     function formPedido(array $platos, array $cantidades, bool $comprobado) : string {
         $phtml = "
             <form action='index.php?action=pedido' method='post'>";
 
-        $seccionActual = '';
-        foreach ($platos as $i => $p) {
+        // Recorremos las secciones en orden, y dentro de cada una sus platos
+        foreach ($this->secciones as $seccion) {
+            $phtml .= "<h3>$seccion</h3>";
 
-            // Si empieza una sección nueva, ponemos su título
-            if ($p['seccion'] != $seccionActual) {
-                $seccionActual = $p['seccion'];
-                $phtml .= "<h3>$seccionActual</h3>";
-            }
+            foreach ($platos as $i => $p) {
+                if ($p['seccion'] == $seccion) {
+                    $imgAlergenos = $this->imagenesAlergenos($p['alergenos'], 25);
 
-            // Imágenes de los alérgenos
-            $imgAlergenos = '';
-            foreach ($p['alergenos'] as $a) {
-                $nombreFichero = str_replace(" ", "_", $a);
-                $imgAlergenos .= "<img src='img/ale_{$nombreFichero}.png' alt='$a' title='$a' width='25'> ";
-            }
+                    // Cantidad que escribió antes; si no hay, 0
+                    $valor = htmlspecialchars($cantidades[$i] ?? '0');
 
-            // Cantidad que escribió antes; si no hay, 0
-            $valor = $cantidades[$i] ?? 0;
-
-            $phtml .= "
+                    $phtml .= "
                 <p>
                     <img src='img/{$p['imagen']}' alt='{$p['nombre']}' width='60'>
                     {$p['nombre']} - {$p['precio']} € $imgAlergenos
                     <input type='text' name='cantidad[$i]' value='$valor' size='3'>
                 </p>";
+                }
+            }
         }
 
         // "Comprobar ofertas" siempre; "Finalizar pedido" solo si ya se ha comprobado
@@ -263,19 +297,31 @@ class View {
         if (empty($lineas)) {
             return '';
         }
-        $phtml = "<h3>Resumen del pedido</h3><table class='table'>";
+        $phtml = "
+            <h3>Resumen del pedido</h3>
+            <table class='table'>
+                <tr>
+                    <th>Plato</th>
+                    <th>Cantidad</th>
+                    <th>Ofertas</th>
+                    <th>Importe</th>
+                </tr>";
         foreach ($lineas as $l) {
+            $importe = sprintf("%.2f", $l['importe']);
+            $oferta = $l['oferta'] ?? '';
             $phtml .= "
                 <tr>
                     <td>{$l['nombre']}</td>
                     <td>{$l['cantidad']}</td>
-                    <td>{$l['importe']} €</td>
+                    <td>$oferta</td>
+                    <td>$importe €</td>
                 </tr>";
         }
+        $totalTexto = sprintf("%.2f", $total);
         $phtml .= "
                 <tr>
-                    <th colspan='2'>Total</th>
-                    <th>$total €</th>
+                    <th colspan='3'>Total</th>
+                    <th>$totalTexto €</th>
                 </tr>
             </table>";
         return $phtml;
@@ -286,20 +332,30 @@ class View {
         if (empty($lineas)) {
             return '';
         }
-        $phtml = "<h3>Factura</h3><table class='table'>";
+        $phtml = "
+            <h3>Factura</h3>
+            <table class='table'>
+                <tr>
+                    <th>Plato</th>
+                    <th>Cantidad</th>
+                    <th>Ofertas</th>
+                    <th style='text-align: right;'>Importe</th>
+                </tr>";
         foreach ($lineas as $l) {
             $importe = sprintf("%'#7.2f €", $l['importe']);
+            $oferta = $l['oferta'] ?? '';
             $phtml .= "
                 <tr>
                     <td>{$l['nombre']}</td>
                     <td>{$l['cantidad']}</td>
+                    <td>$oferta</td>
                     <td style='text-align: right;'>$importe</td>
                 </tr>";
         }
         $totalTicket = sprintf("%'#7.2f €", $total);
         $phtml .= "
                 <tr>
-                    <th colspan='2'>Total</th>
+                    <th colspan='3'>Total</th>
                     <th style='text-align: right;'>$totalTicket</th>
                 </tr>
             </table>";
