@@ -1,19 +1,14 @@
 <?php
 
 class View {
-    protected string $initials;
-    protected string $date;
-    protected string $version;
+    protected string $restaurante;
+    protected int $anio;
     protected string $bs_css;
-    protected string $bs_js;
 
     function __construct() {
-
-        $this->initials = 'AMT';
-        $this->date = '2026/12/03';
-        $this->version = '0.0.3.1';
+        $this->restaurante = 'Sushi Zen';
+        $this->anio = 2026;
         $this->bs_css = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css";
-        $this->bs_js = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js";
     }
     
     function htmlStart(string $lang) : string {
@@ -31,8 +26,8 @@ class View {
         <meta http-equiv=\"Content-Type\" content=\"text/html;\" charset=\"utf-8\">
         <link href=\"{$this->bs_css}\" rel=\"stylesheet\">
         <link href=\"https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap\" rel=\"stylesheet\">
-        <link href=\"css/estilos.css?v=2\" rel=\"stylesheet\">
-        <title>{$title}</title>
+        <link href=\"css/estilos.css?v=3\" rel=\"stylesheet\">
+        <title>{$this->restaurante} - {$title}</title>
     </head>
         ";
     }
@@ -42,29 +37,35 @@ class View {
     <body>";
     }
 
+    // Sin JavaScript: el enunciado no permite usarlo
     function bodyEnd() : string {
         return "
-        <script src=\"{$this->bs_js}\"></script>
     </body>";
     }
 
+    // Banner con el nombre del restaurante, título de la página y formulario de conexión
     function header(string $title, ?string $userName=null) : string {
         $ret = "
-        <header class=\"justify-content-center py-3\">
-            <h1>$title</h1>
+        <header class=\"py-3\">
+            <h1>{$this->restaurante}</h1>
+            <h2>$title</h2>
 ";
             if(isset($userName)) {
+                // Conectado: avatar, nombre y botón de desconectar
+                $avatar = $_SESSION['avatar'] ?? 'default.png';
                 $ret .= "
                 <form class=\"input-group w-50\">
+                    <span class=\"input-group-text\"><img src=\"img/avatares/$avatar\" alt=\"Avatar\" width=\"32\" height=\"32\"></span>
                     <input class=\"form-control\" type=\"text\" readonly disabled value=\"$userName\">
-                    <button type=\"submit\" class=\"btn btn-outline-primary\" name=\"action\" value=\"logout\">Desconectar</button>
+                    <button type=\"submit\" class=\"btn btn-light\" name=\"action\" value=\"logout\">Desconectar</button>
                 </form>";
             } else {
+                // Sin conectar: formulario de conexión
                 $ret .= "
-                <form class=\"input-group w-25\">
-                    <input class=\"form-control\" type=\"text\" name=\"user\">
-                    <input class=\"form-control\" type=\"text\" name=\"pass\">
-                    <button type=\"submit\" class=\"btn btn-outline-primary\" name=\"action\" value=\"login\">Conectar</button>
+                <form class=\"input-group w-50\">
+                    <input class=\"form-control\" type=\"text\" name=\"user\" placeholder=\"Usuario\">
+                    <input class=\"form-control\" type=\"password\" name=\"pass\" placeholder=\"Contraseña\">
+                    <button type=\"submit\" class=\"btn btn-light\" name=\"action\" value=\"login\">Conectar</button>
                 </form>";
             }
         $ret .= "
@@ -96,61 +97,84 @@ class View {
             </div>";
     }
 
-    function formStart() : string {
-        return "
-            <form class='input-group w-50'>";
-    }
-
-    function formEnd() : string {
-        return "
-            </form>";
-    }
-
-    function select(array $data_as_key_value, string $name) : string {
-        $phtml = "
-                <select name='$name' class='form-select'>";
-        foreach($data_as_key_value as $k => $v) {
-        $phtml .= "
-                    <option value='$k'>$v</option>";
-
-        }
-        $phtml .= "
-                </select>";
-        return $phtml;
-    }
-
-    function actionButton(string $label, string $actionName) : string {
-        return "
-                <button class='btn btn-outline-danger' type='submit' name='action' value='$actionName'>$label</button>";
-    }
-
     public function actionHref(string $text, string $actionName, bool $btn=false) : string {
         $class = $btn ? 'btn btn-outline-dark' : '';
         $href = "index.php?action={$actionName}";
         return $this->href($text, $href, $class);
     }
 
-    function infoBox(array $info, string $title="Info") : string {
+    // Formulario del perfil: datos del usuario, país y avatar
+    function formPerfil(array $datos, array $paises, array $avatares, bool $conectado) : string {
+        // Datos guardados (o vacío si es un usuario nuevo)
+        $username = htmlspecialchars($datos['username'] ?? '');
+        $password = htmlspecialchars($datos['password'] ?? '');
+        $nombre   = htmlspecialchars($datos['nombre'] ?? '');
+        $telefono = htmlspecialchars($datos['telefono'] ?? '');
+        $correo   = htmlspecialchars($datos['correo'] ?? '');
+        $paisElegido   = $datos['pais'] ?? '';
+        $avatarElegido = $datos['avatar'] ?? 'default.png';
+
         $phtml = "
-            <table class='table table-striped'>
-                <thead>
-                    <tr>
-                        <th>$title</th>
-                    </tr>
-                </thead>
-                <tbody>";
-            foreach($info as $i) {
-                if(!is_string($i) && !is_numeric($i)) {
-                    $i = '';
-                }
-                $phtml .= "
-                    <tr>
-                        <td>$i</td>
-                    </tr>";
-            }
+            <form action='index.php?action=perfil' method='post' enctype='multipart/form-data'
+                  class='mx-auto text-start mt-3' style='max-width: 500px;'>";
+
+        // Usuario: si está conectado se ve, pero no se puede cambiar
+        if ($conectado) {
+            $phtml .= "
+                <label class='form-label'>Usuario (no se puede cambiar):</label>
+                <input class='form-control mb-2' type='text' value='$username' disabled>";
+        } else {
+            $phtml .= "
+                <label class='form-label' for='username'>Usuario:</label>
+                <input class='form-control mb-2' type='text' name='username' id='username' value='$username'>";
+        }
+
+        // Contraseña en claro, para poder cambiarla
         $phtml .= "
-                </tbody>
-            </table>";
+                <label class='form-label' for='password'>Contraseña:</label>
+                <input class='form-control mb-2' type='text' name='password' id='password' value='$password'>
+
+                <label class='form-label' for='nombre'>Nombre completo:</label>
+                <input class='form-control mb-2' type='text' name='nombre' id='nombre' value='$nombre'>
+
+                <label class='form-label' for='pais'>País:</label>
+                <select class='form-select mb-2' name='pais' id='pais'>";
+
+        // Desplegable de países: marcamos el que tenía guardado
+        foreach ($paises as $p) {
+            $seleccionado = ($p == $paisElegido) ? 'selected' : '';
+            $phtml .= "<option value='$p' $seleccionado>$p</option>";
+        }
+
+        $phtml .= "
+                </select>
+
+                <label class='form-label' for='telefono'>Teléfono:</label>
+                <input class='form-control mb-2' type='text' name='telefono' id='telefono' value='$telefono'>
+
+                <label class='form-label' for='correo'>Correo:</label>
+                <input class='form-control mb-2' type='text' name='correo' id='correo' value='$correo'>
+
+                <p class='mt-3 mb-1'>Elige tu avatar:</p>
+                <p>";
+
+        // Un botón de opción por cada avatar, con su imagen
+        foreach ($avatares as $a) {
+            $marcado = ($a == $avatarElegido) ? 'checked' : '';
+            $phtml .= "
+                    <label class='me-2'>
+                        <input type='radio' name='avatar' value='$a' $marcado>
+                        <img src='img/avatares/$a' alt='$a' width='50' height='50'>
+                    </label>";
+        }
+
+        $phtml .= "
+                </p>
+                <label class='form-label' for='avatar_propio'>O sube el tuyo (png, jpg o gif):</label>
+                <input class='form-control mb-3' type='file' name='avatar_propio' id='avatar_propio'>
+
+                <button type='submit' name='guardar' value='1' class='btn btn-outline-dark'>Guardar datos</button>
+            </form>";
         return $phtml;
     }
 
@@ -170,7 +194,7 @@ class View {
                 <tbody>";
         foreach ($platos as $p) {
 
-            // NUEVO: creamos una imagen por cada alérgeno del plato
+            // Creamos una imagen por cada alérgeno del plato
             $imgAlergenos = '';
             foreach ($p['alergenos'] as $a) {
                 // "frutos de cáscara" pasa a ser "frutos_de_cáscara"
@@ -193,8 +217,8 @@ class View {
         return $phtml;
     }
 
-        // Formulario del pedido: platos agrupados por sección, con su cantidad
-    function formPedido(array $platos) : string {
+    // Formulario del pedido: platos por sección, con su cantidad
+    function formPedido(array $platos, array $cantidades, bool $comprobado) : string {
         $phtml = "
             <form action='index.php?action=pedido' method='post'>";
 
@@ -204,32 +228,113 @@ class View {
             // Si empieza una sección nueva, ponemos su título
             if ($p['seccion'] != $seccionActual) {
                 $seccionActual = $p['seccion'];
-                $phtml .= "
-                <h3 class='mt-4'>$seccionActual</h3>";
+                $phtml .= "<h3>$seccionActual</h3>";
             }
 
-            // Imágenes de los alérgenos (igual que en la carta)
+            // Imágenes de los alérgenos
             $imgAlergenos = '';
             foreach ($p['alergenos'] as $a) {
                 $nombreFichero = str_replace(" ", "_", $a);
                 $imgAlergenos .= "<img src='img/ale_{$nombreFichero}.png' alt='$a' title='$a' width='25'> ";
             }
 
-            // Una fila por plato, con la caja de cantidad
+            // Cantidad que escribió antes; si no hay, 0
+            $valor = $cantidades[$i] ?? 0;
+
             $phtml .= "
-                <div class='d-flex align-items-center gap-3 mb-2'>
+                <p>
                     <img src='img/{$p['imagen']}' alt='{$p['nombre']}' width='60'>
-                    <span>{$p['nombre']} - {$p['precio']} €</span>
-                    <span>$imgAlergenos</span>
-                    <label for='cantidad$i'>Cantidad:</label>
-                    <input type='text' name='cantidad[$i]' id='cantidad$i' value='0' size='3'>
-                </div>";
+                    {$p['nombre']} - {$p['precio']} € $imgAlergenos
+                    <input type='text' name='cantidad[$i]' value='$valor' size='3'>
+                </p>";
         }
 
+        // "Comprobar ofertas" siempre; "Finalizar pedido" solo si ya se ha comprobado
+        $phtml .= "<button type='submit' name='boton' value='comprobar' class='btn btn-outline-dark'>Comprobar ofertas</button> ";
+        if ($comprobado) {
+            $phtml .= "<button type='submit' name='boton' value='finalizar' class='btn btn-outline-dark'>Finalizar pedido</button>";
+        }
+        $phtml .= "</form>";
+        return $phtml;
+    }
+
+    // Resumen del pedido comprobado
+    function resumenPedido(array $lineas, float $total) : string {
+        if (empty($lineas)) {
+            return '';
+        }
+        $phtml = "<h3>Resumen del pedido</h3><table class='table'>";
+        foreach ($lineas as $l) {
+            $phtml .= "
+                <tr>
+                    <td>{$l['nombre']}</td>
+                    <td>{$l['cantidad']}</td>
+                    <td>{$l['importe']} €</td>
+                </tr>";
+        }
         $phtml .= "
-                <button type='submit' name='boton' value='comprobar' class='btn btn-outline-primary mt-3'>Comprobar ofertas</button>
-                <button type='submit' name='boton' value='finalizar' class='btn btn-outline-success mt-3'>Finalizar pedido</button>
-            </form>";
+                <tr>
+                    <th colspan='2'>Total</th>
+                    <th>$total €</th>
+                </tr>
+            </table>";
+        return $phtml;
+    }
+
+    // Factura del pedido finalizado, con los importes en formato ticket
+    function factura(array $lineas, float $total) : string {
+        if (empty($lineas)) {
+            return '';
+        }
+        $phtml = "<h3>Factura</h3><table class='table'>";
+        foreach ($lineas as $l) {
+            $importe = sprintf("%'#7.2f €", $l['importe']);
+            $phtml .= "
+                <tr>
+                    <td>{$l['nombre']}</td>
+                    <td>{$l['cantidad']}</td>
+                    <td style='text-align: right;'>$importe</td>
+                </tr>";
+        }
+        $totalTicket = sprintf("%'#7.2f €", $total);
+        $phtml .= "
+                <tr>
+                    <th colspan='2'>Total</th>
+                    <th style='text-align: right;'>$totalTicket</th>
+                </tr>
+            </table>";
+        return $phtml;
+    }
+
+    // Tabla de mejores clientes: posición, cliente y total gastado
+    function tablaClientes(array $clientes) : string {
+        if (empty($clientes)) {
+            return '';
+        }
+        $phtml = "
+            <table class='table table-striped'>
+                <thead>
+                    <tr>
+                        <th>Puesto</th>
+                        <th>Cliente</th>
+                        <th>Total gastado</th>
+                    </tr>
+                </thead>
+                <tbody>";
+        $puesto = 1;
+        foreach ($clientes as $usuario => $gastado) {
+            $gastadoTexto = sprintf("%.2f €", $gastado);
+            $phtml .= "
+                    <tr>
+                        <td>$puesto</td>
+                        <td>$usuario</td>
+                        <td>$gastadoTexto</td>
+                    </tr>";
+            $puesto++;
+        }
+        $phtml .= "
+                </tbody>
+            </table>";
         return $phtml;
     }
 
@@ -247,7 +352,7 @@ class View {
 
     function checkShowStatusDiv(?string $statusMsg) : string {
         $phtml = '';
-        if(isset($statusMsg)) {
+        if(!empty($statusMsg)) {
             $phtml = "
             <div class='status'>$statusMsg</div>
             ";
@@ -255,11 +360,11 @@ class View {
         return $phtml;
     }
 
+    // Pie con el copyright del restaurante
     function footer() : string {
         return "
-        <div class=\"b-example-divider\"></div>
-        <footer class=\"d-flex flex-wrap justify-content-center align-items-center py-3 my-4 border-top\">
-            <span class=\"text-muted\">{$this->initials} {$this->date} Version {$this->version}</span>
+        <footer>
+            &copy; {$this->anio} {$this->restaurante}. Todos los derechos reservados.
         </footer>";
     }
 }

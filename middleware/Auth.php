@@ -1,55 +1,42 @@
 <?php
 include_once "model/Usuario.php";
 
+// Middleware (el portero): decide si el usuario puede entrar en cada página
 class Auth {
-    
+
+    // Devuelve el usuario conectado, o null si no hay nadie
     public function getCurrentUserName() : ?string {
         return $_SESSION['user'] ?? null;
     }
-    public function validateUserAllowed(?string $user, string $action) : bool { //para action
-        
+
+    // Devuelve true si el usuario puede entrar en esa página (acción)
+    public function validateUserAllowed(?string $user, string $action) : bool {
         $ret = false;
 
-        if(($action == 'main') ||($action == 'showActionNotDefinedError') ||
-            ($action == 'showMethodError') || ($action == 'login') || ($action == 'logout')) {
+        // Páginas que puede ver cualquiera, aunque no esté conectado
+        if ($action == 'main' || $action == 'perfil' || $action == 'login' || $action == 'logout'
+            || $action == 'showActionNotDefinedError' || $action == 'showMethodError') {
             $ret = true;
-        }
-        else if(isset($user)) {
-            $u = new Usuario();
-            $userInfo = $u->getUserInfo($user);
-        
-            /*
-            la lista de permisos por role va en un array bidimensional asociativo, donde
-            la clave primaria es el rol y
-            la clave secundaria es las páginas de cada rol
-            
-            ejemplo: 
-            $permissions = [
-                    ['presi' => ['login', 'logout', 'main', 'talleres', 'infoTaller', ]],
-                    ['thief' => ['login', 'logout', 'main', 'talleres']]
-            ];
-            
-            ¡¡cuidado con las páginas de error y el middleware!!
-            lo importante es el orden de llamada
-            
-            */
-            if((isset($userInfo['role'])) && ($userInfo['role'] == 'administrador')) {
-                // El administrador puede entrar en todo
-                $ret = true;
-            } else if($action != 'carta') {
-                // El cliente puede entrar en todo menos en la gestión de carta
-                $ret = true;
+
+        // El resto, solo si está conectado
+        } else if (isset($user)) {
+            try {
+                $u = new Usuario();
+                $userInfo = $u->getUserInfo($user);
+
+                if (isset($userInfo['rol']) && $userInfo['rol'] == 'administrador') {
+                    // El administrador puede entrar en todo
+                    $ret = true;
+                } else if ($action != 'carta') {
+                    // El cliente puede entrar en todo menos en la gestión de carta
+                    $ret = true;
+                }
+            } catch (Throwable $e) {
+                // Si no se pueden leer los usuarios, no dejamos pasar
+                $ret = false;
             }
         }
         return $ret;
-    }
-
-    public function checkPermissions(array $params) : bool { //para login
-        $user = $params['user'] ?? '';
-        $pass = $params['pass'] ?? '';
-
-        $u = new Usuario();
-        return $u->validateUserPass($user, $pass);
     }
 }
 ?>

@@ -3,12 +3,13 @@
     $view = new View();
     $title = "Perfil";
 
-    if(!is_null($statusMsg) && !is_string($statusMsg)) {
-        $statusMsg = null;
-    }
-    if(!is_null($userName) && !is_string($userName)) {
-        $userName = null;
-    }
+    // Si algún dato no llega, le damos un valor vacío
+    $datos = $datos ?? [];
+    $paises = $paises ?? [];
+    $avatares = $avatares ?? [];
+    $conectado = $conectado ?? false;
+    $statusMsg = $statusMsg ?? null;
+    $userName = $userName ?? null;
 ?>
 <!DOCTYPE html>
 <?= $view->htmlStart('ES') ?>
@@ -18,10 +19,10 @@
 <?= $view->mainStart('container') ?>
 <?= $view->divStart() ?>
 <?= $view->actionHref('Inicio', 'main', true) ?>
-<p>Aquí irá el formulario del perfil.</p>
-<?= $view->divEnd() ?>
-<?= $view->mainEnd() // container ?>
 <?= $view->checkShowStatusDiv($statusMsg) ?>
+<?= $view->formPerfil($datos, $paises, $avatares, $conectado) ?>
+<?= $view->divEnd() ?>
+<?= $view->mainEnd() ?>
 <?= $view->footer() ?>
 <?= $view->bodyEnd() ?>
 <?= $view->htmlEnd() ?>

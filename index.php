@@ -1,5 +1,6 @@
 <?php
 session_start();
+date_default_timezone_set('Europe/Madrid');
 
 include "controllers/Controller.php";
 include "middleware/Auth.php";

@@ -1,0 +1,22 @@
+[
+    {
+        "username": "admin",
+        "password": "1234",
+        "nombre": "Administrador Sushi Zen",
+        "pais": "España",
+        "telefono": "600000000",
+        "correo": "admin@sushizen.es",
+        "avatar": "default.png",
+        "rol": "administrador"
+    },
+    {
+        "username": "marta",
+        "password": "abcd",
+        "nombre": "Marta Ibañez",
+        "pais": "España",
+        "telefono": "611222333",
+        "correo": "marta@correo.es",
+        "avatar": "avatar_nigiri.png",
+        "rol": "cliente"
+    }
+]

@@ -3,12 +3,10 @@
     $view = new View();
     $title = "Mejores clientes";
 
-    if(!is_null($statusMsg) && !is_string($statusMsg)) {
-        $statusMsg = null;
-    }
-    if(!is_null($userName) && !is_string($userName)) {
-        $userName = null;
-    }
+    // Si algún dato no llega, le damos un valor vacío
+    $clientes = $clientes ?? [];
+    $statusMsg = $statusMsg ?? null;
+    $userName = $userName ?? null;
 ?>
 <!DOCTYPE html>
 <?= $view->htmlStart('ES') ?>
@@ -18,10 +16,10 @@
 <?= $view->mainStart('container') ?>
 <?= $view->divStart() ?>
 <?= $view->actionHref('Inicio', 'main', true) ?>
-<p>Aquí irá la lista de los mejores clientes.</p>
-<?= $view->divEnd() ?>
-<?= $view->mainEnd() // container ?>
 <?= $view->checkShowStatusDiv($statusMsg) ?>
+<?= $view->tablaClientes($clientes) ?>
+<?= $view->divEnd() ?>
+<?= $view->mainEnd() ?>
 <?= $view->footer() ?>
 <?= $view->bodyEnd() ?>
 <?= $view->htmlEnd() ?>

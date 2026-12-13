@@ -9,19 +9,93 @@ class Controller {
         $this->params = $params;
     }
 
+    // Página de inicio
     public function main() : void {
-
         $userName = $this->userName;
         $statusMsg = '';
         include ('templates/t_landing.php');
     }
 
-    // NUEVO: página de perfil
+    // Página de perfil: ver, editar o crear un usuario
     public function perfil() : void {
-
         $userName = $this->userName;
         $statusMsg = '';
-        include ('templates/t_perfil.php');
+        $errorInfo = '';
+        $datos = [];
+        $paises = [];
+        $avatares = [];
+
+        // Bloque 1: modelo
+        try {
+            include_once "model/Usuario.php";
+            $u = new Usuario();
+            $paises = $u->getPaises();
+            $avatares = $u->getAvatares();
+
+            // Si está conectado, rellenamos el formulario con sus datos guardados
+            if (isset($userName)) {
+                $datos = $u->getUserInfo($userName);
+            }
+
+            // Botón "Guardar datos"
+            if (isset($_POST['guardar'])) {
+                // Si no está conectado, es un usuario nuevo
+                $nuevo = !isset($userName);
+
+                $datos = [
+                    // El username no se puede cambiar: si está conectado, se coge de la sesión
+                    'username' => $nuevo ? ($_POST['username'] ?? '') : $userName,
+                    'password' => $_POST['password'] ?? '',
+                    'nombre'   => $_POST['nombre'] ?? '',
+                    'pais'     => $_POST['pais'] ?? '',
+                    'telefono' => $_POST['telefono'] ?? '',
+                    'correo'   => $_POST['correo'] ?? '',
+                    'avatar'   => $_POST['avatar'] ?? 'default.png',
+                    'rol'      => $datos['rol'] ?? 'cliente'
+                ];
+
+                // 1º validar: si hay errores, salta al catch y no se guarda nada
+                $u->validar($datos, $nuevo);
+
+                // 2º si ha subido un avatar propio, lo guardamos
+                if (isset($_FILES['avatar_propio']) && $_FILES['avatar_propio']['error'] == UPLOAD_ERR_OK) {
+                    $datos['avatar'] = $u->subirAvatar($_FILES['avatar_propio'], $datos['username']);
+                }
+
+                // 3º guardar en usuarios.json
+                $u->guardar($datos);
+
+                // Si es nuevo, lo conectamos
+                if ($nuevo) {
+                    $_SESSION['user'] = $datos['username'];
+                    $userName = $datos['username'];
+                }
+                $_SESSION['avatar'] = $datos['avatar'];
+                $statusMsg = 'Datos guardados.';
+            }
+        } catch (Throwable $e) {
+            $errorInfo = $e->getMessage();
+        }
+
+        // Si su avatar es uno subido por él, lo añadimos a la lista para que pueda verlo
+        if (!empty($datos['avatar']) && !in_array($datos['avatar'], $avatares)) {
+            $avatares[] = $datos['avatar'];
+        }
+        $conectado = isset($userName);
+
+        // Bloque 2: vista
+        if (!empty($paises)) {
+            // Los errores de validación se muestran en la misma página
+            if (!empty($errorInfo)) {
+                $statusMsg = $errorInfo;
+            }
+            include ('templates/t_perfil.php');
+        } else {
+            if (empty($errorInfo)) {
+                $errorInfo = 'Unknown error: no hay países';
+            }
+            include ('templates/t_error.php');
+        }
     }
 
     // Página de generar pedido
@@ -30,29 +104,57 @@ class Controller {
         $errorInfo = '';
         $userName = $this->userName;
         $statusMsg = '';
+        $factura = [];
+        $totalFactura = 0;
 
         // Bloque 1: modelo
         try {
             include_once "model/Menu.php";
+            include_once "model/Pedido.php";
             $m = new Menu();
             $platos = $m->getAll();
 
-            // Si se ha pulsado "Comprobar ofertas", creamos el pedido
+            // Botón "Comprobar ofertas"
             if (isset($_POST['boton']) && $_POST['boton'] == 'comprobar') {
-                include_once "model/Pedido.php";
-
                 // Guardamos lo que ha escrito para no perderlo
                 $_SESSION['cantidades'] = $_POST['cantidad'] ?? [];
+                // Borramos el resumen anterior
+                unset($_SESSION['lineas'], $_SESSION['total']);
 
-                $pedido = new Pedido($platos, $_SESSION['cantidades']);
+                $pedido = new Pedido();
+                $pedido->comprobar($platos, $_SESSION['cantidades']);
                 $_SESSION['lineas'] = $pedido->getAll();
                 $_SESSION['total'] = $pedido->getTotal();
                 $statusMsg = 'Pedido comprobado.';
             }
+
+            // Botón "Finalizar pedido"
+            if (isset($_POST['boton']) && $_POST['boton'] == 'finalizar') {
+                // Tiene que haber un pedido comprobado
+                if (empty($_SESSION['lineas'])) {
+                    throw new Exception("Primero tienes que comprobar el pedido.");
+                }
+
+                // El usuario tiene que tener datos de contacto
+                include_once "model/Usuario.php";
+                $u = new Usuario();
+                $info = $u->getUserInfo($this->userName);
+                if (empty($info['telefono']) || empty($info['correo'])) {
+                    throw new Exception("No tienes datos de contacto. Rellena tu perfil.");
+                }
+
+                // Guardamos en pedidos.csv: usuario, fecha y hora, total
+                $pedido = new Pedido();
+                $pedido->guardar([$this->userName, date("Y-m-d H:i:s"), $_SESSION['total']]);
+
+                // Preparamos la factura y borramos el pedido de la sesión
+                $factura = $_SESSION['lineas'];
+                $totalFactura = $_SESSION['total'];
+                unset($_SESSION['cantidades'], $_SESSION['lineas'], $_SESSION['total']);
+                $statusMsg = 'Pedido finalizado. ¡Gracias!';
+            }
         } catch (Throwable $e) {
             $errorInfo = $e->getMessage();
-            // Si el pedido tiene errores, borramos el resumen anterior
-            unset($_SESSION['lineas'], $_SESSION['total']);
         }
 
         // Recuperamos de la sesión el pedido guardado, si lo hay
@@ -76,7 +178,7 @@ class Controller {
         }
     }
 
-        // Página de gestión de carta
+    // Página de gestión de carta
     public function carta() : void {
         $platos = [];
         $errorInfo = '';
@@ -103,129 +205,97 @@ class Controller {
         }
     }
 
-    // NUEVO: página de mejores clientes
+    // Página de mejores clientes
     public function clientes() : void {
-
-        $userName = $this->userName;
-        $statusMsg = '';
-        include ('templates/t_clientes.php');
-    }
-
-    public function talleres() : void {
-        $garageList = [];
+        $clientes = [];
         $errorInfo = '';
         $userName = $this->userName;
         $statusMsg = '';
 
+        // Bloque 1: pedir los datos al modelo
         try {
-            include_once "model/Taller.php";
-            $t = new Taller();
-            $garageList = $t->getAll();
+            include_once "model/Pedido.php";
+            $p = new Pedido();
+            $clientes = $p->mejoresClientes();
+            if (empty($clientes)) {
+                $statusMsg = 'Todavía no hay ningún pedido.';
+            }
         } catch (Throwable $e) {
             $errorInfo = $e->getMessage();
         }
-        if(!empty($garageList)) {
-            $garageList_as_key_value = [];
-            foreach($garageList as $g) {
-                if((isset($g['id']) && isset($g['nombre']))) {
-                    $garageList_as_key_value[$g['id']] = $g['nombre'];
-                }
-            }
-            $garageList = $garageList_as_key_value;
 
-            include ('templates/t_talleres_form.php');
+        // Bloque 2: decidir qué vista mostrar
+        if (empty($errorInfo)) {
+            include ('templates/t_clientes.php');
         } else {
-            if(empty($errorInfo)) {
-                $errorInfo = 'Unknown error';
-            } 
-            include ('templates/t_error.php');
-        }
-    }
-
-    public function infoTaller() : void {
-        $garageInfo = [];
-        $errorInfo = '';
-        $userName = $this->userName;
-        $statusMsg = '';
-
-        if(empty($_GET['id'])) {
-            $errorInfo = 'Garage id not set';
-        } else {
-            $id = $_GET['id'];
-            try {
-                include_once "model/Taller.php";
-                $t = new Taller();
-                $garageInfo = $t->getOne($id);
-            } catch (Throwable $e) {
-                $errorInfo = $e->getMessage();
-            }
-        }
-        if(!empty($garageInfo)) {
-            include ('templates/t_taller_info.php');
-        } else {
-            if(empty($errorInfo)) {
-                $errorInfo = 'Unknown error: no garageInfo data';
-            }
             include ('templates/t_error.php');
         }
     }
 
     public function showActionNotDefinedError() : void {
-        $errorInfo = 'Action not defined';
+        $errorInfo = 'Acción no definida';
         $userName = $this->userName;
         $statusMsg = '';
         include ('templates/t_error.php');
     }
 
     public function showMethodError(string $methodName) : void {
-        $errorInfo = 'method not found';
+        $errorInfo = 'Página no encontrada';
         $userName = $this->userName;
         $statusMsg = '';
         include ('templates/t_error.php');
     }
 
     public function userNotAllowed() : void {
-        $errorInfo = 'User not allowed';
+        $errorInfo = 'No tienes permiso para entrar en esta página. Conéctate primero.';
         $userName = $this->userName;
         $statusMsg = '';
         include ('templates/t_error.php');
     }
 
+    // Conectar: comprueba usuario y contraseña en usuarios.json
     public function login() : void {
         $userName = null;
         $statusMsg = '';
+        $errorInfo = '';
 
-        if(!isset($this->params['user']) || !isset($this->params['pass'])) {
-            $errorInfo = 'No user or pass provided';
-            include ('templates/t_error.php');
-
+        if (!isset($this->params['user']) || !isset($this->params['pass'])) {
+            $errorInfo = 'Falta el usuario o la contraseña';
         } else {
             $user = $this->params['user'];
             $pass = $this->params['pass'];
 
-            include_once "model/Usuario.php";
-            $u = new Usuario();
-            $status = $u->validateUserPass($user, $pass);
-
-            if($status == true) {
-                $_SESSION['user'] = $user;
-                $userName = $user;
-                $statusMsg = "User \"$userName\" connected";
-            } else {
-                $statusMsg = 'Can\'t login: User or password invalid';
+            // Bloque 1: modelo
+            try {
+                include_once "model/Usuario.php";
+                $u = new Usuario();
+                if ($u->validateUserPass($user, $pass)) {
+                    $_SESSION['user'] = $user;
+                    // Guardamos su avatar para mostrarlo en la cabecera
+                    $_SESSION['avatar'] = $u->getUserInfo($user)['avatar'] ?? 'default.png';
+                    $userName = $user;
+                } else {
+                    $statusMsg = 'Usuario o contraseña incorrectos.';
+                }
+            } catch (Throwable $e) {
+                $errorInfo = $e->getMessage();
             }
+        }
 
+        // Bloque 2: vista
+        if (empty($errorInfo)) {
             include ('templates/t_landing.php');
+        } else {
+            include ('templates/t_error.php');
         }
     }
 
+    // Desconectar: se borra toda la sesión (también el pedido sin finalizar)
     public function logout() : void {
-        include_once "model/Usuario.php";
-        $u = new Usuario();
         session_destroy();
-        unset($_SESSION['user']);
+        unset($_SESSION['user'], $_SESSION['avatar']);
         $userName = null;
-        $statusMsg = "User \"{$this->userName}\" disconnected";
+        $statusMsg = "Te has desconectado.";
         
         include ('templates/t_landing.php');
     }

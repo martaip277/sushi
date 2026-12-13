@@ -9,7 +9,7 @@ class Modelo {
     }
 
     // Cada clase hija lo redefine para guardar en su propio fichero
-    public function guardar() : void {
+    public function guardar(array $datos) : void {
         throw new Exception("Método guardar no implementado");
     }
 }

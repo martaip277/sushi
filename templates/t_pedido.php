@@ -3,17 +3,16 @@
     $view = new View();
     $title = "Generar pedido";
 
-    // Si no llegan los platos, usamos un array vacío
-    if(!isset($platos) || !is_array($platos)) {
-        $platos = [];
-    }
-
-    if(!is_null($statusMsg) && !is_string($statusMsg)) {
-        $statusMsg = null;
-    }
-    if(!is_null($userName) && !is_string($userName)) {
-        $userName = null;
-    }
+    // Si algún dato no llega, le damos un valor vacío
+    $platos = $platos ?? [];
+    $cantidades = $cantidades ?? [];
+    $lineas = $lineas ?? [];
+    $total = $total ?? 0;
+    $comprobado = $comprobado ?? false;
+    $factura = $factura ?? [];
+    $totalFactura = $totalFactura ?? 0;
+    $statusMsg = $statusMsg ?? null;
+    $userName = $userName ?? null;
 ?>
 <!DOCTYPE html>
 <?= $view->htmlStart('ES') ?>
@@ -23,10 +22,12 @@
 <?= $view->mainStart('container') ?>
 <?= $view->divStart() ?>
 <?= $view->actionHref('Inicio', 'main', true) ?>
-<?= $view->formPedido($platos) ?>
+<?= $view->checkShowStatusDiv($statusMsg) ?>
+<?= $view->factura($factura, $totalFactura) ?>
+<?= $view->resumenPedido($lineas, $total) ?>
+<?= $view->formPedido($platos, $cantidades, $comprobado) ?>
 <?= $view->divEnd() ?>
 <?= $view->mainEnd() // container ?>
-<?= $view->checkShowStatusDiv($statusMsg) ?>
 <?= $view->footer() ?>
 <?= $view->bodyEnd() ?>
 <?= $view->htmlEnd() ?>
