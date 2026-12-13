@@ -17,7 +17,7 @@
 - Login y logout con sesiones; roles administrador y cliente.
 - Estilos: letra Zen Maru Gothic y colores.
 
-## v1.0 - 13/12/2026 (versión final)
+## v2.0 - 13/12/2026 (versión final)
 - validación de parejas, ofertas. 
 - Finalizar pedido: guardado en pedidos.csv y factura en formato ticket con sprintf.
 - Mejores clientes: gasto total por cliente, de mayor a menor.
